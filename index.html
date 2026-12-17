@@ -21,8 +21,6 @@
 <script>
 const log = document.getElementById('log');
 const btn = document.getElementById('btn');
-const API_KEY = 'ВСТАВЬ_КЛЮЧ';
-const MODEL = 'deepseek/deepseek-chat-v3-0324:free';
 
 let recognition, listening = false;
 const history = [
@@ -43,15 +41,16 @@ function speak(text) {
 
 async function ask(text) {
   history.push({ role: 'user', content: text });
-  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+  const res = await fetch('https://text.pollinations.ai/openai?referrer=assistant', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': 'Bearer ' + API_KEY
-    },
-    body: JSON.stringify({ model: MODEL, messages: history })
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'openai',
+      messages: history
+    })
   });
   const j = await res.json();
+  if (!j.choices) throw new Error(JSON.stringify(j));
   const reply = j.choices[0].message.content;
   history.push({ role: 'assistant', content: reply });
   if (history.length > 20) history.splice(1, 2);
