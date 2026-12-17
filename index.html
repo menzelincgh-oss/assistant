@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ассистент</title>
+<style>
+  body { font-family: sans-serif; padding: 16px; background: #111; color: #eee; }
+  #log { height: 60vh; overflow-y: auto; border: 1px solid #333; padding: 10px;
+         margin-bottom: 12px; border-radius: 8px; }
+  .user { color: #6cf; margin: 6px 0; }
+  .ai   { color: #9f9; margin: 6px 0; }
+  button { width: 100%; padding: 18px; font-size: 20px; border-radius: 30px;
+           border: none; background: #3b82f6; color: white; }
+  button.rec { background: #ef4444; }
+</style>
+</head>
+<body>
+<div id="log"></div>
+<button id="btn">🎤 Говорить</button>
+<script>
+const log = document.getElementById('log');
+const btn = document.getElementById('btn');
+const API_KEY = 'ВСТАВЬ_КЛЮЧ';
+const MODEL = 'deepseek/deepseek-chat-v3-0324:free';
+
+let recognition, listening = false;
+const history = [
+  { role: 'system', content: 'Ты живой дружелюбный ассистент. Отвечай коротко, разговорно, по-русски, без официоза.' }
+];
+
+function append(text, cls) {
+  const d = document.createElement('div');
+  d.className = cls; d.textContent = text;
+  log.appendChild(d); log.scrollTop = log.scrollHeight;
+}
+
+function speak(text) {
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'ru-RU'; u.rate = 1.05;
+  speechSynthesis.speak(u);
+}
+
+async function ask(text) {
+  history.push({ role: 'user', content: text });
+  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer ' + API_KEY
+    },
+    body: JSON.stringify({ model: MODEL, messages: history })
+  });
+  const j = await res.json();
+  const reply = j.choices[0].message.content;
+  history.push({ role: 'assistant', content: reply });
+  if (history.length > 20) history.splice(1, 2);
+  return reply;
+}
+
+btn.onclick = () => {
+  if (listening) { recognition.stop(); return; }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SR();
+  recognition.lang = 'ru-RU';
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  recognition.onstart = () => { listening = true; btn.textContent = '🔴 Слушаю...'; btn.classList.add('rec'); };
+  recognition.onend   = () => { listening = false; btn.textContent = '🎤 Говорить'; btn.classList.remove('rec'); };
+  recognition.onresult = async (e) => {
+    const text = e.results[0][0].transcript;
+    append('Ты: ' + text, 'user');
+    try {
+      const reply = await ask(text);
+      append('Ассистент: ' + reply, 'ai');
+      speak(reply);
+    } catch (err) { append('Ошибка: ' + err.message, 'ai'); }
+  };
+  recognition.onerror = (e) => append('STT error: ' + e.error, 'ai');
+  recognition.start();
+};
+</script>
+</body>
+</html>
